@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Smart Bus Tracking System</title>
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+
+body{
+margin:0;
+font-family:Segoe UI;
+background:linear-gradient(135deg,#1c0f35,#5c1a8d);
+color:white;
+}
+
+/* HEADER */
+
+.header{
+padding:20px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+background:rgba(0,0,0,0.2);
+}
+
+.header h1{
+margin:0;
+font-size:22px;
+}
+
+.status{
+color:#00ffcc;
+}
+
+/* MAIN LAYOUT */
+
+.container{
+display:grid;
+grid-template-columns:300px 1fr;
+gap:20px;
+padding:20px;
+}
+
+/* CARD */
+
+.card{
+background:rgba(255,255,255,0.1);
+border-radius:15px;
+padding:20px;
+backdrop-filter:blur(10px);
+}
+
+/* LEFT INFO PANEL */
+
+.info p{
+margin:8px 0;
+font-size:16px;
+}
+
+/* ROUTE MAP */
+
+.map{
+height:300px;
+background:#0f1b2e;
+border-radius:12px;
+position:relative;
+}
+
+/* BUS */
+
+.bus{
+position:absolute;
+font-size:24px;
+transition:1s;
+}
+
+/* ROUTE POINT */
+
+.point{
+width:14px;
+height:14px;
+border-radius:50%;
+background:white;
+position:absolute;
+}
+
+/* TIMELINE */
+
+.timeline{
+margin-top:20px;
+}
+
+.stop{
+padding:10px;
+border-left:3px solid #888;
+margin-left:10px;
+position:relative;
+}
+
+.stop::before{
+content:"";
+width:12px;
+height:12px;
+background:#888;
+border-radius:50%;
+position:absolute;
+left:-8px;
+top:14px;
+}
+
+.active{
+border-color:#00ffcc;
+}
+
+.active::before{
+background:#00ffcc;
+box-shadow:0 0 10px #00ffcc;
+}
+
+.done{
+border-color:lime;
+}
+
+.done::before{
+background:lime;
+}
+
+</style>
+</head>
+
+
+<body>
+
+<div class="header">
+
+<h1>🚌 Smart Bus Tracking</h1>
+
+<div>
+
+<span id="clock"></span>
+&nbsp;&nbsp;
+<span class="status">WiFi Connected</span>
+
+</div>
+
+</div>
+
+
+
+<div class="container">
+
+<!-- LEFT PANEL -->
+
+<div class="card info">
+
+<h2>Bus Status</h2>
+
+<p>Current Stop</p>
+<h3 id="currentStop">Loading...</h3>
+
+<p>Next Stop</p>
+<h3 id="nextStop">Loading...</h3>
+
+<p>ETA</p>
+<h3 id="eta">--</h3>
+
+<p>WiFi Signal</p>
+<h3 id="wifiName">Loading...</h3>
+
+<p>Last Updated</p>
+<h3 id="updateTime">--</h3>
+
+</div>
+
+
+<!-- RIGHT PANEL -->
+
+<div>
+
+<div class="card">
+
+<h2>Route Map</h2>
+
+<div class="map" id="map">
+
+<div class="point" style="top:240px;left:60px"></div>
+<div class="point" style="top:200px;left:120px"></div>
+<div class="point" style="top:160px;left:200px"></div>
+<div class="point" style="top:120px;left:300px"></div>
+
+<div class="bus" id="bus">🚌</div>
+
+</div>
+
+</div>
+
+
+
+<div class="card timeline">
+
+<h2>Route Timeline</h2>
+
+<div class="stop" id="Madurai">Madurai</div>
+<div class="stop" id="Dindigul">Dindigul</div>
+<div class="stop" id="Karur">Karur</div>
+<div class="stop" id="Salem">Salem</div>
+
+</div>
+
+</div>
+
+</div>
+
+
+<script>
+
+const stops=[
+"Madurai",
+"Dindigul",
+"Karur",
+"Salem"
+]
+
+const wifiNames={
+Madurai:"BUS_MDU",
+Dindigul:"BUS_DGL",
+Karur:"BUS_KRR",
+Salem:"BUS_SLM"
+}
+
+
+/* CLOCK */
+
+function clock(){
+let now=new Date()
+document.getElementById("clock").innerText=
+now.toLocaleTimeString()
+}
+setInterval(clock,1000)
+
+
+
+/* UPDATE UI */
+
+function updateUI(stop){
+
+let index=stops.indexOf(stop)
+
+document.getElementById("currentStop").innerText=stop
+document.getElementById("wifiName").innerText=wifiNames[stop]
+document.getElementById("updateTime").innerText=new Date().toLocaleTimeString()
+
+
+/* NEXT STOP */
+
+if(index<stops.length-1){
+
+document.getElementById("nextStop").innerText=stops[index+1]
+
+let eta=(index+1)*5
+document.getElementById("eta").innerText=eta+" mins"
+
+}
+else{
+
+document.getElementById("nextStop").innerText="Destination"
+document.getElementById("eta").innerText="Arrived"
+
+}
+
+
+/* TIMELINE */
+
+stops.forEach((s,i)=>{
+
+let el=document.getElementById(s)
+
+el.classList.remove("active","done")
+
+if(i<index) el.classList.add("done")
+else if(i==index) el.classList.add("active")
+
+})
+
+
+
+/* BUS MOVE */
+
+let bus=document.getElementById("bus")
+
+let positions=[
+
+{top:240,left:60},
+{top:200,left:120},
+{top:160,left:200},
+{top:120,left:300}
+
+]
+
+bus.style.top=positions[index].top+"px"
+bus.style.left=positions[index].left+"px"
+
+}
+
+
+
+/* FETCH FROM FLASK */
+
+function fetchData(){
+
+fetch("/status")
+
+.then(r=>r.json())
+
+.then(data=>{
+
+updateUI(data.current_stop)
+
+})
+
+.catch(()=>{
+
+document.getElementById("currentStop").innerText="Server offline"
+
+})
+
+}
+
+setInterval(fetchData,1000)
+
+</script>
+
+
+</body>
+</html>
